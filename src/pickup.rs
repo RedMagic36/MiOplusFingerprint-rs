@@ -104,16 +104,6 @@ fn install_self() -> std::io::Result<()> {
     dir_perms.set_mode(0o755);
     std::fs::set_permissions(HELPER_DIR, dir_perms)?;
 
-    let source_len = std::fs::metadata("/proc/self/exe")?.len();
-    if let Ok(meta) = std::fs::metadata(HELPER) {
-        if meta.len() == source_len {
-            let mut file_perms = meta.permissions();
-            file_perms.set_mode(0o755);
-            std::fs::set_permissions(HELPER, file_perms)?;
-            return Ok(());
-        }
-    }
-
     std::fs::copy("/proc/self/exe", HELPER_TMP)?;
     let mut file_perms = std::fs::metadata(HELPER_TMP)?.permissions();
     file_perms.set_mode(0o755);
@@ -123,7 +113,8 @@ fn install_self() -> std::io::Result<()> {
 }
 
 const PICKUP_TYPE: c_int = 33171036;
-const PACKAGE: &str = "com.hoshikv.mfpdaemon";
+const PICKUP_GESTURE_TYPE: c_int = 25;
+const PACKAGE: &str = "com.oplus.fingerprint";
 const WAKE_KEYCODE: &str = "224";
 const AOD_GESTURE_KEYCODE: &str = "134";
 const BACKLIGHT_BRIGHTNESS: &str = "/sys/class/backlight/panel0-backlight/brightness";
@@ -253,9 +244,16 @@ pub fn run_helper() {
         return;
     }
 
-    let sensor = unsafe { (api.get_sensor)(manager, PICKUP_TYPE, true) };
+    let mut sensor_type = PICKUP_TYPE;
+    let mut sensor = unsafe { (api.get_sensor)(manager, PICKUP_TYPE, true) };
     if sensor.is_null() {
-        logw!("native-pickup sensor=missing type={PICKUP_TYPE}");
+        sensor = unsafe { (api.get_sensor)(manager, PICKUP_GESTURE_TYPE, true) };
+        sensor_type = PICKUP_GESTURE_TYPE;
+    }
+    if sensor.is_null() {
+        logw!(
+            "native-pickup sensor=missing type={PICKUP_TYPE} fallback={PICKUP_GESTURE_TYPE}"
+        );
         return;
     }
     let handle = unsafe { (api.get_handle)(sensor) };
@@ -279,7 +277,7 @@ pub fn run_helper() {
         return;
     }
     unsafe { (api.set_rate)(queue, sensor, EVENT_RATE_US) };
-    logi!("native-pickup sensor=ready handle={handle} type={PICKUP_TYPE}");
+    logi!("native-pickup sensor=ready handle={handle} type={sensor_type}");
 
     let mut last = Instant::now() - WAKE_DEBOUNCE;
     let mut empty_polls: u32 = 0;
@@ -320,7 +318,7 @@ pub fn run_helper() {
                 break;
             }
             got_event = true;
-            if event.type_ == PICKUP_TYPE {
+            if event.type_ == sensor_type {
                 if event.data[0] != 1.0 {
                     logi!("native-pickup ignore data0={:.1}", event.data[0]);
                     continue;

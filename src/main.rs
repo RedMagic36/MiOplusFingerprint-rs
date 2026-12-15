@@ -12,6 +12,15 @@ fn main() {
         return;
     }
 
+    // Master gate: enabled unless explicitly disabled by the vendor prop.
+    if matches!(
+        hal::get_prop("persist.sys.oplus.fingerprint").as_deref(),
+        Some("0") | Some("false")
+    ) {
+        logi!("daemon=disabled master=0");
+        return;
+    }
+
     logi!("daemon=start");
 
     binder::ProcessState::set_thread_pool_max_thread_count(0);

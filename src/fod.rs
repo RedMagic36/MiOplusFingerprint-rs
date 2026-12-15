@@ -1052,23 +1052,24 @@ fn register_display_events(fd: RawFd) {
 }
 
 fn find_touch_event_path() -> Option<String> {
-    let text = fs::read_to_string("/proc/bus/input/devices").ok()?;
-    let mut name = String::new();
-    let mut handlers = String::new();
-    for line in text.lines().chain(std::iter::once("")) {
-        if line.is_empty() {
-            let lower = name.to_ascii_lowercase();
-            if lower.contains("goodix") || lower.contains("fod") || lower.contains("fingerprint") {
-                if let Some(event) = handlers.split_whitespace().find(|h| h.starts_with("event")) {
-                    return Some(format!("/dev/input/{event}"));
+    if let Ok(text) = fs::read_to_string("/proc/bus/input/devices") {
+        let mut name = String::new();
+        let mut handlers = String::new();
+        for line in text.lines().chain(std::iter::once("")) {
+            if line.is_empty() {
+                let lower = name.to_ascii_lowercase();
+                if lower.contains("goodix") || lower.contains("fod") || lower.contains("fingerprint") {
+                    if let Some(event) = handlers.split_whitespace().find(|h| h.starts_with("event")) {
+                        return Some(format!("/dev/input/{event}"));
+                    }
                 }
+                name.clear();
+                handlers.clear();
+            } else if let Some(value) = line.strip_prefix("N: Name=") {
+                name = value.trim_matches('"').to_string();
+            } else if let Some(value) = line.strip_prefix("H: Handlers=") {
+                handlers = value.to_string();
             }
-            name.clear();
-            handlers.clear();
-        } else if let Some(value) = line.strip_prefix("N: Name=") {
-            name = value.trim_matches('"').to_string();
-        } else if let Some(value) = line.strip_prefix("H: Handlers=") {
-            handlers = value.to_string();
         }
     }
     let fallback = "/dev/input/event7";

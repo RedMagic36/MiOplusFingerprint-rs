@@ -1,0 +1,20 @@
+# Oplus fingerprint AIDL HAL (MiOplusFingerprint-rs)
+service vendor.fingerprint-default /vendor/bin/hw/android.hardware.biometrics.fingerprint-service.xiaomi
+    class late_start
+    disabled
+    user system
+    group system input uhid
+    shutdown critical
+    seclabel u:r:hal_fingerprint_default:s0
+
+# Start only after boot_completed so the panel/touch stack is ready.
+on property:sys.boot_completed=1 && property:persist.sys.oplus.fingerprint=true
+    start vendor.fingerprint-default
+
+# Allow enabling the daemon at runtime from the master gate prop.
+on property:persist.sys.oplus.fingerprint=true && property:sys.boot_completed=1
+    start vendor.fingerprint-default
+
+# Master gate off stops the daemon.
+on property:persist.sys.oplus.fingerprint=false
+    stop vendor.fingerprint-default

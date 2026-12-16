@@ -872,10 +872,9 @@ impl FodEngine {
         }
     }
 
-    pub fn on_acquired(&self, code: u32) {
-        if (1..=5).contains(&code) {
-            self.light_off("acquired");
-        }
+    pub fn on_acquired(&self, _code: u32) {
+        // Keep HBM steady across acquisition retries while the finger is down.
+        // HBM is turned off on finger-up, auth failure, auth success, or reset.
     }
 
     pub fn on_auth_failed(&self) {

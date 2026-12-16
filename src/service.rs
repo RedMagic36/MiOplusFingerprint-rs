@@ -464,6 +464,9 @@ fn dispatch_notify(daemon: &Arc<Daemon>, msg: &FingerprintMsg) {
             } else {
                 daemon.fod.reset_anti_mistouch_count();
                 let token = parse_legacy_token(&msg.data[4..4 + TOKEN_LEN]);
+                // Turn local HBM off before telling the framework that auth
+                // succeeded, so the display wake transition has no flash.
+                daemon.fod.light_off("auth-success");
                 if let Some(cb) = daemon.callback() {
                     if let Err(e) = cb.onAuthenticationSucceeded(enrollment_id, &token) {
                         crate::logw!("callback=auth-pass result=error err={e:?}");

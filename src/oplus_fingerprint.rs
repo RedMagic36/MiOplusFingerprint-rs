@@ -316,10 +316,12 @@ impl OplusFingerprint {
 
     fn disarm_with(&self, reason: &str) {
         state_lock(&self.state).armed = false;
-        crate::touchfeature::set_touch_mode(0);
         let fod = self.daemon.fod();
+        // Drop local HBM before switching touch mode / screen transitions to
+        // avoid a visible brightness flash while scanning FOD.
         fod.on_ext_cmd(4, 0);
         fod.on_ext_cmd(1, 0);
+        crate::touchfeature::set_touch_mode(0);
         logi!("fod=off reason={reason}");
     }
 

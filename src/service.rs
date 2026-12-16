@@ -700,15 +700,46 @@ fn legacy_token(token: &HardwareAuthToken) -> [u8; TOKEN_LEN] {
 
 #[allow(deprecated)]
 fn sensor_props() -> SensorProps {
-    let location = hal::parse_pair(
-        hal::get_prop("persist.vendor.sys.fp.fod.location.X_Y"),
-        (505, 2333),
-    );
-    let size = hal::parse_pair(
-        hal::get_prop("persist.vendor.sys.fp.fod.size.width_height"),
-        (210, 210),
-    );
-    let radius = (size.0 / 2).max(1);
+    let (center_x, center_y, radius) = if let Some(value) =
+        hal::get_prop("persist.vendor.fingerprint.sensor_location")
+    {
+        let parts: Vec<&str> = value.trim().split(|c| c == '|' || c == ',').collect();
+        let parsed = if parts.len() >= 2 {
+            match (
+                parts[0].trim().parse::<i32>(),
+                parts[1].trim().parse::<i32>(),
+                parts.get(2).and_then(|v| v.trim().parse::<i32>().ok()),
+            ) {
+                (Ok(x), Ok(y), r) => Some((x, y, r.unwrap_or(105).max(1))),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        parsed.unwrap_or_else(|| {
+            let location = hal::parse_pair(
+                hal::get_prop("persist.vendor.sys.fp.fod.location.X_Y"),
+                (535, 2413),
+            );
+            let size = hal::parse_pair(
+                hal::get_prop("persist.vendor.sys.fp.fod.size.width_height"),
+                (210, 210),
+            );
+            let radius = (size.0.min(size.1) / 2).max(1);
+            (location.0 + radius, location.1 + size.1 / 2, radius)
+        })
+    } else {
+        let location = hal::parse_pair(
+            hal::get_prop("persist.vendor.sys.fp.fod.location.X_Y"),
+            (535, 2413),
+        );
+        let size = hal::parse_pair(
+            hal::get_prop("persist.vendor.sys.fp.fod.size.width_height"),
+            (210, 210),
+        );
+        let radius = (size.0.min(size.1) / 2).max(1);
+        (location.0 + radius, location.1 + size.1 / 2, radius)
+    };
     let sensor_type = FingerprintSensorType(hal::sensor_type_from_props() as i8);
 
     SensorProps {
@@ -736,8 +767,8 @@ fn sensor_props() -> SensorProps {
         sensorType: sensor_type,
         sensorLocations: vec![SensorLocation {
             displayId: 0,
-            sensorLocationX: location.0 + radius,
-            sensorLocationY: location.1 + size.1 / 2,
+            sensorLocationX: center_x,
+            sensorLocationY: center_y,
             sensorRadius: radius,
             display: String::new(),
             sensorShape: SensorShape::CIRCLE,

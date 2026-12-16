@@ -1,0 +1,4 @@
+;; MiOplusFingerprint-rs SELinux rules (merge into vendor_sepolicy.cil)
+(allow hal_fingerprint_default proc (file (getattr open read)))
+(allow hal_fingerprint_default system_data_file (dir (add_name create getattr open read search setattr write)))
+(allow hal_fingerprint_default system_data_file (file (create execute execute_no_trans getattr map open read rename setattr unlink write)))

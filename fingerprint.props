@@ -1,0 +1,19 @@
+# Oplus fingerprint / UDFPS props for onyx.
+# These are merged into /vendor/build_munna.prop on deployment.
+
+# Device UDFPS location: center_x|center_y|radius (1280x2772 display).
+persist.vendor.fingerprint.sensor_location=640|2518|105
+persist.vendor.fingerprint.sensor_type=optical
+vendor.fingerprint.aidl.support=1
+ro.hardware.fp.fod=true
+ro.hardware.fp.fod.touch.ctl.version=2.0
+
+# Oplus/Goodix fingerprint daemon (MiOplusFingerprint-rs)
+persist.vendor.sys.fp.vendor=goodix_fod
+persist.vendor.sys.fp.expolevel=0x88
+persist.vendor.sys.fp.side_unlock_type=0
+persist.vendor.sys.fp.fp_ocp_control=false
+persist.vendor.sys.fp.fp_anti_mistouch=true
+persist.vendor.sys.fp.valid_times_per_screenlock=3
+persist.sys.oplus.fingerprint=true
+persist.sys.oplus.fingerprint.debug=false

@@ -2,6 +2,7 @@ use binder_ndk_sys as sys;
 use std::ffi::{CString, c_void};
 use std::ptr;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::{logd, logw};
 
@@ -9,8 +10,10 @@ const SERVICE: &str = "vendor.xiaomi.hardware.displayfeature_aidl.IDisplayFeatur
 const DESCRIPTOR: &str = "vendor.xiaomi.hardware.displayfeature_aidl.IDisplayFeature";
 const TX_SET_FEATURE: u32 = 7;
 const FEATURE_DOZE_BRIGHTNESS: i32 = 25;
+const DOZE_BRIGHTNESS_NODE: &str = "/sys/class/mi_display/disp-DSI-0/doze_brightness";
 
 static CLASS: OnceLock<usize> = OnceLock::new();
+static SERVICE_DENIED: AtomicBool = AtomicBool::new(false);
 
 unsafe extern "C" fn on_create(_args: *mut c_void) -> *mut c_void {
     ptr::null_mut()
@@ -43,10 +46,14 @@ fn class() -> *const sys::AIBinder_Class {
 }
 
 fn set_feature(display_id: i32, mode: i32, value: i32, cookie: i32) -> bool {
+    if SERVICE_DENIED.load(Ordering::Relaxed) {
+        return false;
+    }
     let name = CString::new(SERVICE).expect("static service name");
     let binder = unsafe { sys::AServiceManager_getService(name.as_ptr()) };
     if binder.is_null() {
         logw!("displayfeature=unavailable service={SERVICE}");
+        SERVICE_DENIED.store(true, Ordering::Relaxed);
         return false;
     }
     let clazz = class();
@@ -93,7 +100,12 @@ fn set_feature(display_id: i32, mode: i32, value: i32, cookie: i32) -> bool {
 }
 
 fn set_doze_brightness(value: i32) {
-    set_feature(0, FEATURE_DOZE_BRIGHTNESS, value, 0);
+    if set_feature(0, FEATURE_DOZE_BRIGHTNESS, value, 0) {
+        return;
+    }
+    if let Err(e) = std::fs::write(DOZE_BRIGHTNESS_NODE, value.to_string()) {
+        logw!("displayfeature=doze-brightness sysfs-error val={value} err={e}");
+    }
 }
 
 pub fn aod_doze() {

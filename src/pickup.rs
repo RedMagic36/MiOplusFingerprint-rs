@@ -14,7 +14,6 @@ use std::time::{Duration, Instant};
 
 const HELPER_DIR: &str = "/data/misc/mfp";
 const HELPER: &str = "/data/misc/mfp/mfp-pickup";
-const HELPER_TMP: &str = "/data/misc/mfp/.mfp-pickup.tmp";
 const RETRY_MIN: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(60);
 
@@ -104,11 +103,22 @@ fn install_self() -> std::io::Result<()> {
     dir_perms.set_mode(0o755);
     std::fs::set_permissions(HELPER_DIR, dir_perms)?;
 
-    std::fs::copy("/proc/self/exe", HELPER_TMP)?;
-    let mut file_perms = std::fs::metadata(HELPER_TMP)?.permissions();
+    let source_len = std::fs::metadata("/proc/self/exe")?.len();
+    if let Ok(meta) = std::fs::metadata(HELPER) {
+        if meta.is_file() && meta.len() == source_len {
+            let mut file_perms = meta.permissions();
+            file_perms.set_mode(0o755);
+            let _ = std::fs::set_permissions(HELPER, file_perms);
+            return Ok(());
+        }
+    }
+
+    // Copy in place. Renaming a temp file over an existing helper needs
+    // dir remove_name, which enforcing SELinux may deny.
+    std::fs::copy("/proc/self/exe", HELPER)?;
+    let mut file_perms = std::fs::metadata(HELPER)?.permissions();
     file_perms.set_mode(0o755);
-    std::fs::set_permissions(HELPER_TMP, file_perms)?;
-    std::fs::rename(HELPER_TMP, HELPER)?;
+    std::fs::set_permissions(HELPER, file_perms)?;
     Ok(())
 }
 

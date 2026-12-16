@@ -6,5 +6,3 @@
 (allow hal_fingerprint_default vendor_hal_displayfeature_xiaomi_service (service_manager (find)))
 (allow hal_fingerprint_default vendor_hal_displayfeature_xiaomi_default (binder (call)))
 (allow hal_fingerprint_default sensorservice_service (service_manager (find)))
-(allow hal_fingerprint_default system_server (binder (call transfer)))
-(allow system_server hal_fingerprint_default (binder (call transfer)))

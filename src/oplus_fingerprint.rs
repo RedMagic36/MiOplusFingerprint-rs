@@ -30,8 +30,10 @@ const SCREEN_ON: i32 = 1;
 const SCREEN_DOZE: i32 = 2;
 
 const BACKLIGHT_BRIGHTNESS: &str = "/sys/class/backlight/panel0-backlight/brightness";
+const BACKLIGHT_MAX_BRIGHTNESS: &str = "/sys/class/backlight/panel0-backlight/max_brightness";
 const DOZE_BRIGHTNESS: &str = "/sys/class/mi_display/disp-DSI-0/doze_brightness";
-const FALLBACK_BACKLIGHT: u32 = 48;
+const BRIGHTNESS_SETTING_MAX: u64 = 8191;
+const FALLBACK_BACKLIGHT: u32 = 4096;
 const DYNAMIC_FPS: &str = "/sys/class/mi_display/disp-DSI-0/dynamic_fps";
 
 const PANEL_SERVICE: &str = "vendor.oplus.hardware.displaypanelfeature.IDisplayPanelFeature/default";
@@ -216,6 +218,14 @@ fn bounce_display_mode() -> bool {
     sf_set_active_mode("1")
 }
 
+fn read_max_brightness() -> u32 {
+    std::fs::read_to_string(BACKLIGHT_MAX_BRIGHTNESS)
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|&v| v > 0)
+        .unwrap_or(16383)
+}
+
 fn read_setting_backlight() -> Option<u32> {
     let output = Command::new("/system/bin/settings")
         .args(["get", "system", "screen_brightness"])
@@ -228,12 +238,13 @@ fn read_setting_backlight() -> Option<u32> {
     }
     let val = String::from_utf8_lossy(&output.stdout)
         .trim()
-        .parse::<u32>()
+        .parse::<u64>()
         .ok()?;
     if val == 0 {
         return None;
     }
-    Some(((val.saturating_mul(4095)) / 8191).clamp(15, 4095))
+    let max = read_max_brightness() as u64;
+    Some((((val * max) / BRIGHTNESS_SETTING_MAX) as u32).clamp(15, max as u32))
 }
 
 fn read_unlock_switch() -> Option<bool> {

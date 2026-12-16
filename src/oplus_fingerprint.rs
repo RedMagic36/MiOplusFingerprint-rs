@@ -936,7 +936,7 @@ fn prewarm_panel() {
     }
 }
 
-fn register_panel_service() {
+pub fn register_panel_service() {
     let name = CString::new(PANEL_SERVICE).expect("panel service name");
     let existing = unsafe { sys::AServiceManager_checkService(name.as_ptr()) };
     if !existing.is_null() {
